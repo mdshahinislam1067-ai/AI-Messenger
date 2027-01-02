@@ -1,6 +1,5 @@
 -- Security and query-performance hardening for Bondhu social features.
--- Applied to the Bondhu Supabase production project as migration
--- secure_notification_triggers_and_optimize_social_indexes.
+-- This migration is already applied to the production Supabase project.
 
 REVOKE ALL ON FUNCTION public.bondhu_notify_comment() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.bondhu_notify_follow() FROM PUBLIC, anon, authenticated;
