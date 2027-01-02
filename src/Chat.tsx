@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { Phone, Video, Send, Search, Plus, PhoneOff, Mic, MicOff, VideoOff } from "lucide-react";
+import { Phone, Video, Send, Search, Plus, PhoneOff, Mic, MicOff, VideoOff, MessageCircle } from "lucide-react";
 
 type Profile = { id:string; username:string|null; display_name:string; avatar_url?:string|null };
 type Conversation = { id:string; title:string|null; is_group:boolean; peer:Profile|null; lastMessage?:string };
@@ -82,7 +82,6 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
      if(candidate){if(pc.current && activeCall.current?.conversationId===s.conversation_id){if(pc.current.remoteDescription) await pc.current.addIceCandidate(new RTCIceCandidate(candidate));else queuedIce.current.push(candidate);}else{pendingIce.current[s.conversation_id]=[...(pendingIce.current[s.conversation_id]??[]),candidate];}}
     }else if(type==="hangup"||type==="reject"){
      if(activeCall.current?.conversationId===s.conversation_id) cleanupCall(type==="reject"?"কল গ্রহণ করা হয়নি":"কল শেষ হয়েছে");
-     if(type==="offer")setIncoming(null);
     }
    }).subscribe();
   return()=>{void supabase.removeChannel(channel);};
