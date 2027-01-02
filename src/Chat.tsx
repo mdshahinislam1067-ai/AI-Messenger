@@ -26,6 +26,7 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
  const remoteStream=useRef<MediaStream|null>(null);
  const localVideo=useRef<HTMLVideoElement|null>(null);
  const remoteVideo=useRef<HTMLVideoElement|null>(null);
+ const remoteAudio=useRef<HTMLAudioElement|null>(null);
  const activeCall=useRef<{conversationId:string;peerId:string}|null>(null);
  const queuedIce=useRef<RTCIceCandidateInit[]>([]);
  const pendingIce=useRef<Record<string,RTCIceCandidateInit[]>>({});
@@ -130,6 +131,7 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
   remoteStream.current?.getTracks().forEach(t=>t.stop());remoteStream.current=null;
   if(localVideo.current)localVideo.current.srcObject=null;
   if(remoteVideo.current)remoteVideo.current.srcObject=null;
+  if(remoteAudio.current)remoteAudio.current.srcObject=null;
   activeCall.current=null;queuedIce.current=[];pendingIce.current={};setIncoming(null);setCallStatus(message);setVideoCall(false);
  }
  async function createPeer(conversationId:string,peerId:string,video:boolean){
@@ -140,7 +142,7 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
   if(pendingIce.current[conversationId]){queuedIce.current.push(...pendingIce.current[conversationId]);delete pendingIce.current[conversationId];}
   stream.getTracks().forEach(track=>connection.addTrack(track,stream));
   const remote=new MediaStream();remoteStream.current=remote;
-  connection.ontrack=e=>{e.streams[0]?.getTracks().forEach(t=>remote.addTrack(t));if(remoteVideo.current)remoteVideo.current.srcObject=remote;};
+  connection.ontrack=e=>{e.streams[0]?.getTracks().forEach(t=>remote.addTrack(t));if(remoteVideo.current)remoteVideo.current.srcObject=remote;if(remoteAudio.current)remoteAudio.current.srcObject=remote;};
   connection.onicecandidate=e=>{if(e.candidate)void signal(conversationId,peerId,"ice",{candidate:e.candidate.toJSON()}).catch(err=>setNotice(err.message));};
   connection.onconnectionstatechange=()=>{if(connection.connectionState==="connected")setCallStatus("কল সংযুক্ত");if(["failed","disconnected"].includes(connection.connectionState))setCallStatus("সংযোগ দুর্বল বা বিচ্ছিন্ন");};
   if(localVideo.current)localVideo.current.srcObject=stream;
@@ -193,7 +195,7 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
    </>:<div className="chat-empty"><MessageCircle size={35}/><h3>আপনার কথোপকথন শুরু করুন</h3><p>বাম পাশ থেকে বন্ধু খুঁজে মেসেজ পাঠান।</p></div>}
   </div>
   {incoming&&<div className="call-incoming"><div className="call-dialog"><span className="call-pulse"><Phone/></span><h3>ইনকামিং {incoming.video?"ভিডিও":"অডিও"} কল</h3><p>আপনার Bondhu বন্ধু কল করছেন</p><div><button className="call-accept" onClick={()=>void acceptCall()}>গ্রহণ</button><button className="call-reject" onClick={()=>{void signal(incoming.conversationId,incoming.from,"reject");setIncoming(null);}}>বাতিল</button></div></div></div>}
-  {pc.current&&<div className="call-overlay"><div className="call-stage">{videoCall&&<><video ref={remoteVideo} autoPlay playsInline/><video className="local-video" ref={localVideo} autoPlay muted playsInline/></>}<div className="call-label">{callStatus||"কল চলছে"}</div></div><div className="call-controls"><button onClick={toggleMute}>{muted?<MicOff/>:<Mic/>}</button>{videoCall&&<button onClick={toggleCamera}>{cameraOff?<VideoOff/>:<Video/>}</button>}<button className="hangup" onClick={()=>void endCall()}><PhoneOff/></button></div></div>}
+  <audio ref={remoteAudio} autoPlay playsInline />\n  {pc.current&&<div className="call-overlay"><div className="call-stage">{videoCall&&<><video ref={remoteVideo} autoPlay playsInline/><video className="local-video" ref={localVideo} autoPlay muted playsInline/></>}<div className="call-label">{callStatus||"কল চলছে"}</div></div><div className="call-controls"><button onClick={toggleMute}>{muted?<MicOff/>:<Mic/>}</button>{videoCall&&<button onClick={toggleCamera}>{cameraOff?<VideoOff/>:<Video/>}</button>}<button className="hangup" onClick={()=>void endCall()}><PhoneOff/></button></div></div>}
   {notice&&<div className="chat-notice">{notice}<button onClick={()=>setNotice("")}>×</button></div>}
  </section>;
 }
