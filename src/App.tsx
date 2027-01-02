@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import Chat from "./Chat";
 import { createClient, type Session } from "@supabase/supabase-js";
 import { Bell, Compass, Heart, Home, ImagePlus, LogOut, MessageCircle, Plus, Search, Send, Settings, Sparkles, UserRound, Video } from "lucide-react";
 
@@ -112,6 +113,7 @@ export default function App() {
       </aside>
 
       <main className="feed">
+        {tab === "Messages" && session && supabase ? <Chat supabase={supabase} session={session} /> : <>
         <div className="welcome"><div><span className="eyebrow">YOUR COMMUNITY</span><h1>সবাইকে নিয়ে, <em>Bondhu.</em></h1><p>আপনার মুহূর্তগুলো ভাগ করে নিন।</p></div><div className="welcome-icon"><Sparkles size={27}/></div></div>
         {!configured && <div className="notice warning">Supabase সংযোগের জন্য hosting environment-এ VITE_SUPABASE_URL ও VITE_SUPABASE_PUBLISHABLE_KEY যোগ করতে হবে।</div>}
         {!session && configured && <section className="auth-card"><div><h2>Bondhu-তে প্রবেশ করুন</h2><p>ফোন নম্বর দিয়ে OTP ব্যবহার করে নিরাপদে লগইন করুন।</p></div><label>ফোন নম্বর</label><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+8801XXXXXXXXX" /><button className="primary" disabled={busy || !phone.trim()} onClick={sendOtp}>{busy ? "অপেক্ষা করুন..." : "OTP পাঠান"}</button>{otpSent && <><label>৬ সংখ্যার OTP</label><input value={otp} onChange={e=>setOtp(e.target.value)} placeholder="OTP লিখুন" inputMode="numeric"/><button className="primary" disabled={busy || !otp.trim()} onClick={verifyOtp}>যাচাই করে লগইন</button></>}{notice && <p className="notice">{notice}</p>}</section>}
@@ -121,6 +123,7 @@ export default function App() {
         {notice && session && <p className="notice">{notice}</p>}
         {posts.length===0 ? <div className="empty">এখনো কোনো পোস্ট নেই। প্রথম পোস্টটি আপনিই করুন!</div> : posts.map(post=><article className="post" key={post.id}><div className="post-head"><div className="avatar">{(post.author?.display_name || post.author?.username || "B").slice(0,1)}</div><div><b>{post.author?.display_name || post.author?.username || "Bondhu সদস্য"}</b><small>@{post.author?.username || "bondhu"} · {new Date(post.created_at).toLocaleString("bn-BD")}</small></div><button className="more">•••</button></div><p className="post-body">{post.body}</p>{post.media_url && (post.media_type==="video" ? <video className="post-media" controls src={post.media_url}/> : <img className="post-media" src={post.media_url} alt="পোস্টের ছবি"/>)}<div className="post-actions"><button><Heart size={18}/> ভালো লাগল</button><button><MessageCircle size={18}/> মন্তব্য</button><button><Send size={18}/> শেয়ার</button></div></article>)}
         <footer>Bondhu · আপনার বন্ধুদের সঙ্গে যুক্ত থাকুন</footer>
+        </>}
       </main>
       <aside className="rightbar"><section className="promo"><div className="promo-icon"><Sparkles/></div><h3>Bondhu AI</h3><p>আইডিয়া, ক্যাপশন ও লেখালেখিতে AI সহকারী।</p><span>শীঘ্রই আসছে</span></section><section className="online"><h3>আপনার কমিউনিটি</h3><p>বন্ধুদের সঙ্গে যোগাযোগ রাখুন, নতুন মানুষ খুঁজুন এবং একসঙ্গে ভালো মুহূর্ত তৈরি করুন।</p></section></aside>
     </div>
