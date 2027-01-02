@@ -31,3 +31,5 @@
 .unauthenticated .auth-submit{height:52px;font-size:15px}
 .unauthenticated .google-btn{height:50px;font-size:14px}
 @media(max-width:700px){.unauthenticated{padding:18px 14px;align-items:center}.unauthenticated .auth-full{margin:0;padding:22px 19px;border-radius:22px}.unauthenticated .auth-brand{gap:12px}}
+
+.password-hint{display:block;color:#777990;font-size:11px;line-height:1.6;margin:2px 0 8px}
