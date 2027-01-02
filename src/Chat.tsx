@@ -79,6 +79,11 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
      setIncoming({from:s.sender_id,conversationId:s.conversation_id,video:Boolean(s.payload?.video)});
     }else if(type==="answer" && pc.current && activeCall.current?.conversationId===s.conversation_id){
      await pc.current.setRemoteDescription(new RTCSessionDescription(s.payload));
+     for(const candidate of queuedIce.current){
+      try{await pc.current.addIceCandidate(new RTCIceCandidate(candidate));}
+      catch(error){console.warn("Queued ICE candidate could not be applied",error);}
+     }
+     queuedIce.current=[];
      setCallStatus("কল সংযুক্ত");
     }else if(type==="ice"){
      const candidate=s.payload?.candidate as RTCIceCandidateInit|undefined;
