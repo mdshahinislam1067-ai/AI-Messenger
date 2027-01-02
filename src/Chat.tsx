@@ -15,6 +15,8 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
  const [search,setSearch]=useState("");
  const [results,setResults]=useState<Profile[]>([]);
  const [notice,setNotice]=useState("");
+ const [groupTitle,setGroupTitle]=useState("");
+ const [groupMembers,setGroupMembers]=useState<string[]>([]);
  const [busy,setBusy]=useState(false);
  const [incoming,setIncoming]=useState<{from:string;conversationId:string;video:boolean}|null>(null);
  const [callStatus,setCallStatus]=useState("");
@@ -115,6 +117,18 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
   }
   setActive(found);setResults([]);setSearch("");setBusy(false);await loadConversations();
  }
+ async function createGroup(){
+  const title=groupTitle.trim();
+  if(!title||groupMembers.length<1){setNotice("গ্রুপের নাম দিন এবং অন্তত একজন সদস্য নির্বাচন করুন।");return;}
+  setBusy(true);setNotice("");
+  const {data:conv,error}=await supabase.from("conversations").insert({created_by:me,is_group:true,title}).select("id,title,is_group").single();
+  if(error||!conv){setNotice("গ্রুপ তৈরি হয়নি: "+(error?.message??"অজানা সমস্যা"));setBusy(false);return;}
+  const ids=[me,...groupMembers];
+  const {error:memberError}=await supabase.from("conversation_members").insert(ids.map(user_id=>({conversation_id:conv.id,user_id})));
+  if(memberError){setNotice("গ্রুপ সদস্য যোগ হয়নি: "+memberError.message);setBusy(false);return;}
+  const created:Conversation={...conv,peer:null};
+  setConversations(old=>[created,...old]);setActive(created);setGroupTitle("");setGroupMembers([]);setResults([]);setSearch("");setBusy(false);setNotice("গ্রুপ তৈরি হয়েছে।");
+ }
  async function sendMessage(){
   if(!active||!draft.trim())return;
   const body=draft.trim();setDraft("");
@@ -183,13 +197,13 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
 
  return <section className="chat-shell">
   <div className="chat-list">
-   <div className="chat-title"><div><h2>মেসেজ</h2><small>বন্ধুদের সঙ্গে কথা বলুন</small></div><span className="chat-live">● অনলাইন</span></div>
+   <div className="chat-title"><div><h2>মেসেজ ও গ্রুপ</h2><small>বন্ধুদের সঙ্গে কথা বলুন</small></div><span className="chat-live">● অনলাইন</span></div>
    <div className="chat-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void findPeople();}} placeholder="নাম বা ইউজারনেম খুঁজুন"/><button onClick={findPeople}><Plus size={17}/></button></div>
-   {results.length>0&&<div className="people-results">{results.map(p=><button key={p.id} onClick={()=>void openChat(p)}><span className="chat-avatar">{(p.display_name||p.username||"B")[0]}</span><span><b>{p.display_name||p.username}</b><small>@{p.username||"user"}</small></span></button>)}</div>}
+   {results.length>0&&<><div className="people-results">{results.map(p=><button key={p.id} onClick={()=>setGroupMembers(old=>old.includes(p.id)?old.filter(id=>id!==p.id):[...old,p.id])}><span className="chat-avatar">{groupMembers.includes(p.id)?"✓":(p.display_name||p.username||"B")[0]}</span><span><b>{p.display_name||p.username}</b><small>@{p.username||"user"} · {groupMembers.includes(p.id)?"নির্বাচিত":"গ্রুপে যোগ করতে চাপুন"}</small></span><span onClick={e=>{e.stopPropagation();void openChat(p);}} style={{fontSize:11,color:"#6258df"}}>চ্যাট</span></button>)}</div><div className="group-create"><input value={groupTitle} onChange={e=>setGroupTitle(e.target.value)} placeholder="নতুন গ্রুপের নাম"/><button disabled={busy||groupMembers.length===0||!groupTitle.trim()} onClick={()=>void createGroup()}>গ্রুপ তৈরি ({groupMembers.length})</button></div></>}
    <div className="chat-people">{conversations.map(c=><button key={c.id} className={active?.id===c.id?"chat-person selected":"chat-person"} onClick={()=>setActive(c)}><span className="chat-avatar">{(c.peer?.display_name||c.peer?.username||c.title||"G")[0]}</span><span><b>{c.peer?.display_name||c.title||"গ্রুপ চ্যাট"}</b><small>{c.peer?.username?"@"+c.peer.username:"গ্রুপ"}</small></span></button>)}</div>
   </div>
   <div className="chat-window">
-   {active?<><div className="chat-header"><span className="chat-avatar">{(active.peer?.display_name||"B")[0]}</span><div><b>{active.peer?.display_name||active.title||"চ্যাট"}</b><small>{callStatus||"Bondhu মেসেজ"}</small></div><div className="chat-call-actions"><button title="অডিও কল" onClick={()=>void startCall(false)} disabled={!active.peer||!!pc.current}><Phone/></button><button title="ভিডিও কল" onClick={()=>void startCall(true)} disabled={!active.peer||!!pc.current}><Video/></button></div></div>
+   {active?<><div className="chat-header"><span className="chat-avatar">{(active.peer?.display_name||active.title||"B")[0]}</span><div><b>{active.peer?.display_name||active.title||"চ্যাট"}</b><small>{callStatus||"Bondhu মেসেজ"}</small></div><div className="chat-call-actions"><button title="অডিও কল" onClick={()=>void startCall(false)} disabled={!active.peer||!!pc.current}><Phone/></button><button title="ভিডিও কল" onClick={()=>void startCall(true)} disabled={!active.peer||!!pc.current}><Video/></button></div></div>
     <div className="message-list">{messages.map(m=><div key={m.id} className={m.sender_id===me?"message mine":"message"}><p>{m.body}</p><small>{new Date(m.created_at).toLocaleTimeString("bn-BD",{hour:"2-digit",minute:"2-digit"})}</small></div>)}</div>
     <div className="message-compose"><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void sendMessage();}}} placeholder="মেসেজ লিখুন…"/><button onClick={sendMessage} disabled={!draft.trim()}><Send size={18}/></button></div>
    </>:<div className="chat-empty"><MessageCircle size={35}/><h3>আপনার কথোপকথন শুরু করুন</h3><p>বাম পাশ থেকে বন্ধু খুঁজে মেসেজ পাঠান।</p></div>}
