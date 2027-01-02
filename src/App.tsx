@@ -106,7 +106,7 @@ export default function App() {
     <div className="layout">
       <aside className="sidebar">
         <div className="side-profile"><div className="avatar large">{initials}</div><div><b>{session ? profileName : "Bondhu-তে স্বাগতম"}</b><small>{session ? "আপনার অ্যাকাউন্ট" : "আপনার সামাজিক জগৎ"}</small></div></div>
-        {[[Home,"Home"],[Compass,"Explore"],[Video,"Videos"],[MessageCircle,"Messages"],[Bell,"Notifications"],[UserRound,"Profile"],[Settings,"Settings"]].map(([Icon,label]) => <button key={String(label)} className={tab===label ? "nav-item active" : "nav-item"} onClick={()=>setTab(String(label))}><Icon size={19}/>{label}</button>)}
+        {[{Icon:Home,label:"Home"},{Icon:Compass,label:"Explore"},{Icon:Video,label:"Videos"},{Icon:MessageCircle,label:"Messages"},{Icon:Bell,label:"Notifications"},{Icon:UserRound,label:"Profile"},{Icon:Settings,label:"Settings"}].map(({Icon,label}) => <button key={label} className={tab===label ? "nav-item active" : "nav-item"} onClick={()=>setTab(label)}><Icon size={19}/>{label}</button>)}
         {session && <button className="nav-item signout" onClick={signOut}><LogOut size={19}/>লগ আউট</button>}
         <div className="sidebar-foot">বন্ধুত্ব থাকুক সবসময় <Heart size={13} fill="currentColor"/></div>
       </aside>
