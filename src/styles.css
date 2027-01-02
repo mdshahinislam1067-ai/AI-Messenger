@@ -33,3 +33,10 @@
 @media(max-width:700px){.unauthenticated{padding:18px 14px;align-items:center}.unauthenticated .auth-full{margin:0;padding:22px 19px;border-radius:22px}.unauthenticated .auth-brand{gap:12px}}
 
 .password-hint{display:block;color:#777990;font-size:11px;line-height:1.6;margin:2px 0 8px}
+
+/* Stable mobile authentication viewport */
+html,body,#root{min-height:100%;margin:0}
+.unauthenticated{box-sizing:border-box;min-height:100vh;min-height:100dvh;height:auto;align-items:flex-start;justify-content:center;overflow-x:hidden;overflow-y:auto;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(safe-area-inset-bottom))}
+.unauthenticated .layout{margin:auto;width:100%}
+.unauthenticated .auth-full{box-sizing:border-box;margin:0 auto;max-height:none;overflow:visible;transform:none}
+@media(max-width:700px){.unauthenticated{padding-left:14px;padding-right:14px}.unauthenticated .auth-full{margin:0 auto;padding:20px 18px}}
