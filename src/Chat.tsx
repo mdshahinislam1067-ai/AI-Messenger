@@ -28,6 +28,7 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
  const remoteVideo=useRef<HTMLVideoElement|null>(null);
  const activeCall=useRef<{conversationId:string;peerId:string}|null>(null);
  const queuedIce=useRef<RTCIceCandidateInit[]>([]);
+ const pendingIce=useRef<Record<string,RTCIceCandidateInit[]>>({});
 
  const loadConversations=useCallback(async()=>{
   const {data:members,error}=await supabase.from("conversation_members").select("conversation_id").eq("user_id",me);
@@ -76,9 +77,9 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
     }else if(type==="answer" && pc.current && activeCall.current?.conversationId===s.conversation_id){
      await pc.current.setRemoteDescription(new RTCSessionDescription(s.payload));
      setCallStatus("কল সংযুক্ত");
-    }else if(type==="ice" && pc.current && activeCall.current?.conversationId===s.conversation_id){
+    }else if(type==="ice"){
      const candidate=s.payload?.candidate as RTCIceCandidateInit|undefined;
-     if(candidate){if(pc.current.remoteDescription) await pc.current.addIceCandidate(new RTCIceCandidate(candidate));else queuedIce.current.push(candidate);}
+     if(candidate){if(pc.current && activeCall.current?.conversationId===s.conversation_id){if(pc.current.remoteDescription) await pc.current.addIceCandidate(new RTCIceCandidate(candidate));else queuedIce.current.push(candidate);}else{pendingIce.current[s.conversation_id]=[...(pendingIce.current[s.conversation_id]??[]),candidate];}}
     }else if(type==="hangup"||type==="reject"){
      if(activeCall.current?.conversationId===s.conversation_id) cleanupCall(type==="reject"?"কল গ্রহণ করা হয়নি":"কল শেষ হয়েছে");
      if(type==="offer")setIncoming(null);
@@ -130,13 +131,14 @@ export default function Chat({supabase,session}:{supabase:SupabaseClient;session
   remoteStream.current?.getTracks().forEach(t=>t.stop());remoteStream.current=null;
   if(localVideo.current)localVideo.current.srcObject=null;
   if(remoteVideo.current)remoteVideo.current.srcObject=null;
-  activeCall.current=null;queuedIce.current=[];setIncoming(null);setCallStatus(message);setVideoCall(false);
+  activeCall.current=null;queuedIce.current=[];pendingIce.current={};setIncoming(null);setCallStatus(message);setVideoCall(false);
  }
  async function createPeer(conversationId:string,peerId:string,video:boolean){
   const stream=await navigator.mediaDevices.getUserMedia({audio:true,video});
   localStream.current=stream;
   const connection=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
   pc.current=connection;activeCall.current={conversationId,peerId};
+  if(pendingIce.current[conversationId]){queuedIce.current.push(...pendingIce.current[conversationId]);delete pendingIce.current[conversationId];}
   stream.getTracks().forEach(track=>connection.addTrack(track,stream));
   const remote=new MediaStream();remoteStream.current=remote;
   connection.ontrack=e=>{e.streams[0]?.getTracks().forEach(t=>remote.addTrack(t));if(remoteVideo.current)remoteVideo.current.srcObject=remote;};
