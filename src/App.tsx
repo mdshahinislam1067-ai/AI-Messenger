@@ -1,131 +1,52 @@
 import { useEffect, useMemo, useState } from "react";
 import Chat from "./Chat";
 import { createClient, type Session } from "@supabase/supabase-js";
-import { Bell, Compass, Heart, Home, ImagePlus, LogOut, MessageCircle, Plus, Search, Send, Settings, Sparkles, UserRound, Video } from "lucide-react";
+import { Bell, Compass, Heart, Home, ImagePlus, LogOut, MessageCircle, Plus, Search, Send, Settings, Sparkles, UserRound, Video, Users, Store, Clapperboard, Lock, Mail, Phone, Globe, Camera, X } from "lucide-react";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
-
-type Post = {
-  id: string;
-  body: string;
-  media_url: string | null;
-  media_type: "image" | "video" | null;
-  created_at: string;
-  author?: { username?: string; display_name?: string; avatar_url?: string | null } | null;
-};
-
-const fallbackPosts: Post[] = [
-  { id: "demo-1", body: "Bondhu-তে সবাইকে স্বাগতম! এখানে বন্ধুদের সঙ্গে মুহূর্ত, ছবি ও ভিডিও শেয়ার করুন।", media_url: null, media_type: null, created_at: new Date().toISOString(), author: { display_name: "Bondhu Team", username: "bondhu" } },
-];
+type Post = { id:string; body:string; media_url:string|null; media_type:"image"|"video"|null; created_at:string; author?:{username?:string;display_name?:string;avatar_url?:string|null}|null };
+type Profile = { id:string; username:string|null; display_name:string; avatar_url?:string|null; bio?:string };
+const nav = [{label:"Home",Icon:Home},{label:"Reels",Icon:Clapperboard},{label:"Friends",Icon:Users},{label:"Marketplace",Icon:Store},{label:"Messages",Icon:MessageCircle},{label:"Notifications",Icon:Bell},{label:"Profile",Icon:UserRound},{label:"Settings",Icon:Settings}];
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [posts, setPosts] = useState<Post[]>(fallbackPosts);
-  const [draft, setDraft] = useState("");
-  const [tab, setTab] = useState("Home");
-  const [profileName, setProfileName] = useState("আপনার প্রোফাইল");
-  const configured = Boolean(supabase);
-
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
-    return () => listener.subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!supabase || !session) return;
-    void loadFeed();
-    void loadProfile();
-  }, [session]);
-
-  async function loadProfile() {
-    if (!supabase || !session) return;
-    const { data } = await supabase.from("profiles").select("display_name,username").eq("id", session.user.id).maybeSingle();
-    if (data) setProfileName(data.display_name || data.username || "আপনার প্রোফাইল");
-  }
-
-  async function loadFeed() {
-    if (!supabase) return;
-    const { data, error } = await supabase
-      .from("posts")
-      .select("id,body,media_url,media_type,created_at,author:profiles!posts_author_id_fkey(username,display_name,avatar_url)")
-      .order("created_at", { ascending: false })
-      .limit(30);
-    if (error) { setNotice("ফিড লোড হয়নি: " + error.message); return; }
-    setPosts((data as unknown as Post[]) ?? []);
-  }
-
-  async function sendOtp() {
-    if (!supabase) return;
-    setBusy(true); setNotice("");
-    const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() });
-    setBusy(false);
-    if (error) setNotice(error.message);
-    else { setOtpSent(true); setNotice("আপনার ফোনে OTP পাঠানো হয়েছে।"); }
-  }
-
-  async function verifyOtp() {
-    if (!supabase) return;
-    setBusy(true); setNotice("");
-    const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: otp.trim(), type: "sms" });
-    setBusy(false);
-    if (error) setNotice(error.message);
-  }
-
-  async function publishPost() {
-    if (!supabase || !session || !draft.trim()) return;
-    setBusy(true); setNotice("");
-    const { error } = await supabase.from("posts").insert({ author_id: session.user.id, body: draft.trim(), visibility: "public" });
-    setBusy(false);
-    if (error) setNotice("পোস্ট করা যায়নি: " + error.message);
-    else { setDraft(""); await loadFeed(); }
-  }
-
-  async function signOut() {
-    if (!supabase) return;
-    await supabase.auth.signOut();
-    setSession(null);
-  }
-
-  const initials = useMemo(() => profileName.slice(0, 1) || "B", [profileName]);
-
-  return <div className="app-shell">
-    <header className="topbar">
-      <a className="brand" href="#"><span className="brand-mark">b</span><span>Bondhu</span></a>
-      <div className="searchbox"><Search size={18}/><input placeholder="বন্ধু, পোস্ট খুঁজুন..." /></div>
-      <div className="top-actions"><button className="icon-btn" aria-label="Notifications"><Bell/></button><button className="avatar">{initials}</button></div>
-    </header>
-
-    <div className="layout">
-      <aside className="sidebar">
-        <div className="side-profile"><div className="avatar large">{initials}</div><div><b>{session ? profileName : "Bondhu-তে স্বাগতম"}</b><small>{session ? "আপনার অ্যাকাউন্ট" : "আপনার সামাজিক জগৎ"}</small></div></div>
-        {[{Icon:Home,label:"Home"},{Icon:Compass,label:"Explore"},{Icon:Video,label:"Videos"},{Icon:MessageCircle,label:"Messages"},{Icon:Bell,label:"Notifications"},{Icon:UserRound,label:"Profile"},{Icon:Settings,label:"Settings"}].map(({Icon,label}) => <button key={label} className={tab===label ? "nav-item active" : "nav-item"} onClick={()=>setTab(label)}><Icon size={19}/>{label}</button>)}
-        {session && <button className="nav-item signout" onClick={signOut}><LogOut size={19}/>লগ আউট</button>}
-        <div className="sidebar-foot">বন্ধুত্ব থাকুক সবসময় <Heart size={13} fill="currentColor"/></div>
-      </aside>
-
-      <main className="feed">
-        {tab === "Messages" && session && supabase ? <Chat supabase={supabase} session={session} /> : <>
-        <div className="welcome"><div><span className="eyebrow">YOUR COMMUNITY</span><h1>সবাইকে নিয়ে, <em>Bondhu.</em></h1><p>আপনার মুহূর্তগুলো ভাগ করে নিন।</p></div><div className="welcome-icon"><Sparkles size={27}/></div></div>
-        {!configured && <div className="notice warning">Supabase সংযোগের জন্য hosting environment-এ VITE_SUPABASE_URL ও VITE_SUPABASE_PUBLISHABLE_KEY যোগ করতে হবে।</div>}
-        {!session && configured && <section className="auth-card"><div><h2>Bondhu-তে প্রবেশ করুন</h2><p>ফোন নম্বর দিয়ে OTP ব্যবহার করে নিরাপদে লগইন করুন।</p></div><label>ফোন নম্বর</label><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+8801XXXXXXXXX" /><button className="primary" disabled={busy || !phone.trim()} onClick={sendOtp}>{busy ? "অপেক্ষা করুন..." : "OTP পাঠান"}</button>{otpSent && <><label>৬ সংখ্যার OTP</label><input value={otp} onChange={e=>setOtp(e.target.value)} placeholder="OTP লিখুন" inputMode="numeric"/><button className="primary" disabled={busy || !otp.trim()} onClick={verifyOtp}>যাচাই করে লগইন</button></>}{notice && <p className="notice">{notice}</p>}</section>}
-        <section className="stories"><div className="section-head"><h2>স্টোরি</h2><span>২৪ ঘণ্টায় শেষ</span></div><div className="story-row"><button className="story add-story"><span><Plus/></span><b>আপনার স্টোরি</b></button>{["Riya","Sami","Nadia","Arif"].map((name,i)=><button className="story" key={name}><span className={"story-ring ring-"+i}>{name[0]}</span><b>{name}</b></button>)}</div></section>
-        {session && <section className="composer"><div className="avatar">{initials}</div><div className="composer-main"><textarea value={draft} onChange={e=>setDraft(e.target.value)} placeholder="আপনার মনে কী চলছে?"/><div className="composer-actions"><span><ImagePlus size={17}/> ছবি / ভিডিও</span><button className="primary small" disabled={busy || !draft.trim()} onClick={publishPost}><Send size={15}/> পোস্ট করুন</button></div></div></section>}
-        <div className="section-head feed-heading"><h2>{tab==="Home" ? "আপনার ফিড" : tab}</h2><button onClick={loadFeed}>রিফ্রেশ</button></div>
-        {notice && session && <p className="notice">{notice}</p>}
-        {posts.length===0 ? <div className="empty">এখনো কোনো পোস্ট নেই। প্রথম পোস্টটি আপনিই করুন!</div> : posts.map(post=><article className="post" key={post.id}><div className="post-head"><div className="avatar">{(post.author?.display_name || post.author?.username || "B").slice(0,1)}</div><div><b>{post.author?.display_name || post.author?.username || "Bondhu সদস্য"}</b><small>@{post.author?.username || "bondhu"} · {new Date(post.created_at).toLocaleString("bn-BD")}</small></div><button className="more">•••</button></div><p className="post-body">{post.body}</p>{post.media_url && (post.media_type==="video" ? <video className="post-media" controls src={post.media_url}/> : <img className="post-media" src={post.media_url} alt="পোস্টের ছবি"/>)}<div className="post-actions"><button><Heart size={18}/> ভালো লাগল</button><button><MessageCircle size={18}/> মন্তব্য</button><button><Send size={18}/> শেয়ার</button></div></article>)}
-        <footer>Bondhu · আপনার বন্ধুদের সঙ্গে যুক্ত থাকুন</footer>
-        </>}
-      </main>
-      <aside className="rightbar"><section className="promo"><div className="promo-icon"><Sparkles/></div><h3>Bondhu AI</h3><p>আইডিয়া, ক্যাপশন ও লেখালেখিতে AI সহকারী।</p><span>শীঘ্রই আসছে</span></section><section className="online"><h3>আপনার কমিউনিটি</h3><p>বন্ধুদের সঙ্গে যোগাযোগ রাখুন, নতুন মানুষ খুঁজুন এবং একসঙ্গে ভালো মুহূর্ত তৈরি করুন।</p></section></aside>
-    </div>
-  </div>;
+ const [session,setSession]=useState<Session|null>(null),[authMode,setAuthMode]=useState<"login"|"signup"|"reset">("login");
+ const [method,setMethod]=useState<"email"|"phone">("email"),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[phone,setPhone]=useState(""),[otp,setOtp]=useState(""),[otpSent,setOtpSent]=useState(false);
+ const [fullName,setFullName]=useState(""),[username,setUsername]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [posts,setPosts]=useState<Post[]>([]),[draft,setDraft]=useState(""),[media,setMedia]=useState<File|null>(null),[tab,setTab]=useState("Home");
+ const [profile,setProfile]=useState<Profile|null>(null),[editName,setEditName]=useState(""),[editUsername,setEditUsername]=useState(""),[bio,setBio]=useState("");
+ const [people,setPeople]=useState<Profile[]>([]),[query,setQuery]=useState(""),[comments,setComments]=useState<Record<string,string>>({}),[commentDraft,setCommentDraft]=useState<Record<string,string>>({});
+ const configured=Boolean(supabase);
+ useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:l}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>l.subscription.unsubscribe();},[]);
+ useEffect(()=>{if(!supabase||!session)return;void loadProfile();void loadFeed();},[session]);
+ async function loadProfile(){if(!supabase||!session)return;const {data,error}=await supabase.from("profiles").select("id,username,display_name,avatar_url,bio").eq("id",session.user.id).maybeSingle();if(error){setNotice(error.message);return;}if(data){setProfile(data as Profile);setEditName(data.display_name||"");setEditUsername(data.username||"");setBio(data.bio||"");}else{const name=String(session.user.user_metadata?.full_name||session.user.email?.split("@")[0]||"Bondhu");const {data:created}=await supabase.from("profiles").upsert({id:session.user.id,display_name:name,username:"user"+session.user.id.slice(0,8)}).select().single();if(created)setProfile(created as Profile);}}
+ async function loadFeed(){if(!supabase)return;const {data,error}=await supabase.from("posts").select("id,body,media_url,media_type,created_at,author:profiles!posts_author_id_fkey(username,display_name,avatar_url)").order("created_at",{ascending:false}).limit(50);if(error){setNotice("ফিড লোড হয়নি: "+error.message);return;}setPosts((data as unknown as Post[])||[]);}
+ async function auth(){if(!supabase)return;setBusy(true);setNotice("");let error:any=null;if(authMode==="reset"){({error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin}));}else if(method==="phone"){if(!otpSent){({error}=await supabase.auth.signInWithOtp({phone:phone.trim(),options:{shouldCreateUser:authMode==="signup",data:{full_name:fullName}}}));if(!error)setOtpSent(true);}else{({error}=await supabase.auth.verifyOtp({phone:phone.trim(),token:otp.trim(),type:"sms"}));}}else if(authMode==="signup"){const r=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName,username}}});error=r.error;}else{const r=await supabase.auth.signInWithPassword({email:email.trim(),password});error=r.error;}setBusy(false);setNotice(error?error.message:(authMode==="reset"?"পাসওয়ার্ড রিসেটের ইমেইল পাঠানো হয়েছে।":method==="phone"&&!otpSent?"OTP পাঠানো হয়েছে।":"অনুরোধ সম্পন্ন হয়েছে। ইমেইল যাচাই প্রয়োজন হলে ইনবক্স দেখুন।"));}
+ async function googleLogin(){if(!supabase)return;const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin}});if(error)setNotice(error.message);}
+ async function publish(){if(!supabase||!session||(!draft.trim()&&!media))return;setBusy(true);setNotice("");let url:string|null=null;let type:"image"|"video"|null=null;if(media){type=media.type.startsWith("video/")?"video":"image";const path=session.user.id+"/"+Date.now()+"-"+media.name.replace(/[^a-zA-Z0-9._-]/g,"_");const {error:upErr}=await supabase.storage.from("bondhu-media").upload(path,media,{upsert:false,contentType:media.type});if(upErr){setNotice("মিডিয়া আপলোড হয়নি: "+upErr.message);setBusy(false);return;}url=supabase.storage.from("bondhu-media").getPublicUrl(path).data.publicUrl;}const {error}=await supabase.from("posts").insert({author_id:session.user.id,body:draft.trim(),media_url:url,media_type:type,visibility:"public"});setBusy(false);if(error)setNotice(error.message);else{setDraft("");setMedia(null);await loadFeed();}}
+ async function saveProfile(){if(!supabase||!session)return;const {error}=await supabase.from("profiles").upsert({id:session.user.id,display_name:editName.trim(),username:editUsername.trim(),bio:bio.trim()});setNotice(error?error.message:"প্রোফাইল আপডেট হয়েছে।");if(!error)await loadProfile();}
+ async function searchPeople(){if(!supabase||!query.trim())return;const {data,error}=await supabase.from("profiles").select("id,username,display_name,avatar_url,bio").or("username.ilike.%"+query+"%,display_name.ilike.%"+query+"%").neq("id",session?.user.id||"00000000-0000-0000-0000-000000000000").limit(30);if(error)setNotice(error.message);else setPeople((data||[]) as Profile[]);}
+ async function follow(id:string){if(!supabase||!session)return;const {error}=await supabase.from("follows").upsert({follower_id:session.user.id,following_id:id});setNotice(error?error.message:"ফলো করা হয়েছে।");}
+ async function react(postId:string){if(!supabase||!session){setNotice("রিঅ্যাক্ট করতে লগইন করুন।");return;}const {error}=await supabase.from("post_reactions").upsert({post_id:postId,user_id:session.user.id,reaction:"like"});if(error)setNotice(error.message);}
+ async function comment(postId:string){if(!supabase||!session)return;const body=commentDraft[postId]?.trim();if(!body)return;const {error}=await supabase.from("comments").insert({post_id:postId,author_id:session.user.id,body});if(error)setNotice(error.message);else{setCommentDraft(v=>({...v,[postId]:""}));setComments(v=>({...v,[postId]:"মন্তব্য পাঠানো হয়েছে।"}));}}
+ async function signOut(){if(supabase)await supabase.auth.signOut();setSession(null);setTab("Home");}
+ const initials=useMemo(()=>((profile?.display_name||"B").slice(0,1)),[profile]);
+ const shownPosts=tab==="Reels"?posts.filter(p=>p.media_type==="video"):posts;
+ return <div className="app-shell">
+  <header className="topbar"><a className="brand" href="#" onClick={()=>setTab("Home")}><span className="brand-mark">b</span><span>Bondhu</span></a><div className="searchbox"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void searchPeople();}} placeholder="বন্ধু, পোস্ট খুঁজুন..."/><button onClick={()=>void searchPeople()}>খুঁজুন</button></div><div className="top-actions"><button className="icon-btn" onClick={()=>setTab("Notifications")} aria-label="Notifications"><Bell/></button><button className="avatar" onClick={()=>setTab("Profile")}>{profile?.avatar_url?<img src={profile.avatar_url} alt="profile"/>:initials}</button></div></header>
+  <nav className="mobile-topnav">{nav.filter(n=>["Home","Reels","Friends","Marketplace","Notifications","Profile"].includes(n.label)).map(({label,Icon})=><button key={label} onClick={()=>setTab(label)} className={tab===label?"selected":""}><Icon/><span>{label}</span></button>)}</nav>
+  <div className="layout"><aside className="sidebar"><div className="side-profile"><div className="avatar large">{initials}</div><div><b>{profile?.display_name||"Bondhu-তে স্বাগতম"}</b><small>{session?"আপনার অ্যাকাউন্ট":"আপনার সামাজিক জগৎ"}</small></div></div>{nav.map(({Icon,label})=><button key={label} className={tab===label?"nav-item active":"nav-item"} onClick={()=>setTab(label)}><Icon size={19}/>{label}</button>)}{session&&<button className="nav-item signout" onClick={signOut}><LogOut size={19}/>লগ আউট</button>}<div className="sidebar-foot">বন্ধুত্ব থাকুক সবসময় <Heart size={13} fill="currentColor"/></div></aside>
+  <main className="feed">
+   {!session&&<section className="auth-card auth-full"><div className="auth-brand"><span className="brand-mark">b</span><div><h2>{authMode==="signup"?"Bondhu-তে যোগ দিন":authMode==="reset"?"পাসওয়ার্ড রিসেট":"Bondhu-তে স্বাগতম"}</h2><p>বন্ধুদের সঙ্গে যুক্ত হোন, মুহূর্ত শেয়ার করুন।</p></div></div>{authMode!=="reset"&&<div className="auth-switch"><button className={authMode==="login"?"chosen":""} onClick={()=>{setAuthMode("login");setOtpSent(false);}}>লগইন</button><button className={authMode==="signup"?"chosen":""} onClick={()=>{setAuthMode("signup");setOtpSent(false);}}>নতুন অ্যাকাউন্ট</button></div>}{authMode!=="reset"&&<div className="auth-method"><button className={method==="email"?"chosen":""} onClick={()=>{setMethod("email");setOtpSent(false);}}><Mail size={16}/> ইমেইল</button><button className={method==="phone"?"chosen":""} onClick={()=>{setMethod("phone");setOtpSent(false);}}><Phone size={16}/> ফোন</button></div>}{authMode==="signup"&&<><label>আপনার নাম</label><input value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="সম্পূর্ণ নাম"/><label>ইউজারনেম</label><input value={username} onChange={e=>setUsername(e.target.value)} placeholder="username"/></>}{method==="email"||authMode==="reset"?<><label>ইমেইল ঠিকানা</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/>{authMode!=="reset"&&<><label>পাসওয়ার্ড</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="কমপক্ষে ৬ অক্ষর"/></>}</>:<><label>ফোন নম্বর</label><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+8801XXXXXXXXX"/>{otpSent&&<><label>OTP কোড</label><input value={otp} onChange={e=>setOtp(e.target.value)} placeholder="SMS-এ পাওয়া কোড"/></>}</>}<button className="primary auth-submit" disabled={busy} onClick={()=>void auth()}>{busy?"অপেক্ষা করুন…":authMode==="reset"?"রিসেট লিংক পাঠান":method==="phone"?(otpSent?"OTP যাচাই করুন":"OTP পাঠান"):authMode==="signup"?"অ্যাকাউন্ট তৈরি করুন":"লগইন করুন"}</button>{authMode==="login"&&method==="email"&&<button className="text-action" onClick={()=>setAuthMode("reset")}>পাসওয়ার্ড ভুলে গেছেন?</button>}{authMode==="login"&&method==="email"&&<button className="google-btn" onClick={()=>void googleLogin()}>Google দিয়ে চালিয়ে যান</button>}{notice&&<p className="notice">{notice}</p>}</section>}
+   {session&&tab==="Messages"?<Chat supabase={supabase!} session={session}/>:<><div className="welcome"><div><span className="eyebrow">YOUR COMMUNITY</span><h1>সবাইকে নিয়ে, <em>Bondhu.</em></h1><p>আপনার মুহূর্তগুলো ভাগ করে নিন।</p></div><div className="welcome-icon"><Sparkles size={27}/></div></div>
+   {notice&&<p className="notice">{notice}</p>}
+   {tab==="Home"||tab==="Reels"?<><section className="stories"><div className="section-head"><h2>স্টোরি</h2><span>২৪ ঘণ্টায় শেষ</span></div><div className="story-row">{session&&<label className="story add-story"><span><Plus/></span><b>আপনার স্টোরি</b><input type="file" accept="image/*,video/*" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f||!supabase||!session)return;const path=session.user.id+"/story-"+Date.now()+"-"+f.name;const {error}=await supabase.storage.from("bondhu-media").upload(path,f);if(error){setNotice(error.message);return;}const url=supabase.storage.from("bondhu-media").getPublicUrl(path).data.publicUrl;const {error:se}=await supabase.from("stories").insert({author_id:session.user.id,media_url:url,media_type:f.type.startsWith("video")?"video":"image"});setNotice(se?se.message:"স্টোরি যোগ হয়েছে।");}}/></label>}</div></section>{session&&tab==="Home"&&<section className="composer"><div className="avatar">{initials}</div><div className="composer-main"><textarea value={draft} onChange={e=>setDraft(e.target.value)} placeholder="আপনার মনে কী চলছে?"/>{media&&<small>{media.name} <button onClick={()=>setMedia(null)}>সরান</button></small>}<div className="composer-actions"><label className="upload-label"><ImagePlus size={17}/> ছবি / ভিডিও<input type="file" accept="image/*,video/*" onChange={e=>setMedia(e.target.files?.[0]||null)} hidden/></label><button className="primary small" disabled={busy||(!draft.trim()&&!media)} onClick={()=>void publish()}><Send size={15}/> পোস্ট করুন</button></div></div></section>}<div className="section-head feed-heading"><h2>{tab==="Reels"?"ভিডিও / রিলস":"আপনার ফিড"}</h2><button onClick={()=>void loadFeed()}>রিফ্রেশ</button></div>{shownPosts.length===0?<div className="empty">{tab==="Reels"?"এখনো কোনো ভিডিও নেই।":"এখনো কোনো পোস্ট নেই। লগইন করে প্রথম পোস্ট করুন।"}</div>:shownPosts.map(p=><article className="post" key={p.id}><div className="post-head"><div className="avatar">{(p.author?.display_name||"B").slice(0,1)}</div><div><b>{p.author?.display_name||p.author?.username||"Bondhu সদস্য"}</b><small>@{p.author?.username||"bondhu"} · {new Date(p.created_at).toLocaleString("bn-BD")}</small></div></div><p className="post-body">{p.body}</p>{p.media_url&&(p.media_type==="video"?<video className="post-media" controls src={p.media_url}/>:<img className="post-media" src={p.media_url} alt="পোস্টের ছবি"/>)}<div className="post-actions"><button onClick={()=>void react(p.id)}><Heart size={18}/> ভালো লাগল</button><button onClick={()=>setComments(v=>({...v,[p.id]:v[p.id]?"":"open"}))}><MessageCircle size={18}/> মন্তব্য</button><button onClick={()=>{if(navigator.share)void navigator.share({title:"Bondhu",text:p.body,url:location.href});else setNotice("শেয়ার করতে ব্রাউজারের শেয়ার অপশন ব্যবহার করুন।");}}><Send size={18}/> শেয়ার</button></div>{comments[p.id]&&<div className="comment-box"><input value={commentDraft[p.id]||""} onChange={e=>setCommentDraft(v=>({...v,[p.id]:e.target.value}))} placeholder="মন্তব্য লিখুন"/><button onClick={()=>void comment(p.id)}>পাঠান</button></div>}</article>)}</>:null}
+   {tab==="Friends"&&<section className="panel"><h2>বন্ধু খুঁজুন</h2><div className="search-line"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="নাম বা ইউজারনেম"/><button className="primary" onClick={()=>void searchPeople()}>খুঁজুন</button></div>{people.map(p=><div className="person-row" key={p.id}><span className="avatar">{(p.display_name||"B")[0]}</span><div><b>{p.display_name}</b><small>@{p.username}</small></div><button onClick={()=>void follow(p.id)}>ফলো</button></div>)}</section>}
+   {tab==="Profile"&&<section className="panel"><h2>আপনার প্রোফাইল</h2><div className="profile-cover"><div className="avatar large">{initials}</div></div><label>নাম</label><input value={editName} onChange={e=>setEditName(e.target.value)}/><label>ইউজারনেম</label><input value={editUsername} onChange={e=>setEditUsername(e.target.value)}/><label>বায়ো</label><textarea value={bio} onChange={e=>setBio(e.target.value)} placeholder="নিজের সম্পর্কে লিখুন"/><button className="primary" onClick={()=>void saveProfile()}>প্রোফাইল সংরক্ষণ</button></section>}
+   {tab==="Settings"&&<section className="panel"><h2>সেটিংস</h2><div className="setting-row"><Lock/> <div><b>অ্যাকাউন্ট ও নিরাপত্তা</b><small>লগইন, পাসওয়ার্ড ও অ্যাকাউন্ট সুরক্ষা</small></div></div><div className="setting-row"><Globe/><div><b>ভাষা</b><small>বাংলা (ডিফল্ট)</small></div></div><div className="setting-row"><Bell/><div><b>নোটিফিকেশন</b><small>নোটিফিকেশন পেজ থেকে আপডেট দেখুন</small></div></div><div className="setting-row"><Lock/><div><b>প্রাইভেসি</b><small>পোস্টের দৃশ্যমানতা বেছে নিন</small></div></div>{session&&<button className="primary" onClick={signOut}>লগ আউট</button>}</section>}
+   {tab==="Notifications"&&<section className="panel"><h2>নোটিফিকেশন</h2><p>আপনার নোটিফিকেশন দেখতে লগইন করুন।</p></section>}
+   {tab==="Marketplace"&&<section className="panel"><h2>Bondhu Marketplace</h2><p>পণ্য/সেবা পোস্ট ও কেনাবেচার মডিউল পরবর্তী সংযোগের অপেক্ষায়।</p></section>}
+   <footer>Bondhu · আপনার বন্ধুদের সঙ্গে যুক্ত থাকুন</footer></>}
+  </main><aside className="rightbar"><section className="promo"><div className="promo-icon"><Sparkles/></div><h3>Bondhu AI</h3><p>আইডিয়া, ক্যাপশন ও লেখালেখিতে AI সহকারী।</p><span>শীঘ্রই আসছে</span></section><section className="online"><h3>আপনার কমিউনিটি</h3><p>বন্ধুদের সঙ্গে যোগাযোগ রাখুন, নতুন মানুষ খুঁজুন এবং একসঙ্গে ভালো মুহূর্ত তৈরি করুন।</p></section></aside></div></div>;
 }
